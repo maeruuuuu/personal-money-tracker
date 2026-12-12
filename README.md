@@ -43,9 +43,12 @@ Aplikasi pencatat keuangan pribadi berbasis web dengan desain **neubrutalism**. 
 
    | Variable | Keterangan |
    |---|---|
-   | `AUTH_PASSWORD` | Password untuk login ke aplikasi |
-   | `SESSION_PASSWORD` | Secret untuk enkripsi session cookie (minimal 32 karakter) |
-   | `DATABASE_URL` | Lokasi file database SQLite, default `file:./data/db.sqlite` |
+   | `NUXT_AUTH_PASSWORD` | Password untuk login ke aplikasi |
+   | `NUXT_SESSION_PASSWORD` | Secret untuk enkripsi session cookie (minimal 32 karakter) |
+   | `NUXT_DATABASE_URL` | Lokasi file database SQLite, default `file:./data/db.sqlite` |
+   | `DATABASE_URL` | Sama seperti di atas, tapi hanya dibaca `drizzle-kit` (`pnpm db:migrate`) |
+
+   Aplikasi menolak start kalau `NUXT_AUTH_PASSWORD` kosong atau `NUXT_SESSION_PASSWORD` kurang dari 32 karakter. Env dibaca saat runtime, bukan saat build.
 
 3. Jalankan migration database
 
@@ -105,4 +108,4 @@ tests/              # Unit test
 Aplikasi ini berjalan sebagai satu proses Node (monolith), bisa di-deploy ke:
 
 - **VPS/Docker** — build dengan `pnpm build`, jalankan `.output/server/index.mjs`, pastikan volume persistent untuk folder `data/` (file SQLite)
-- **Platform serverless** (Vercel, dll) — perlu ganti `DATABASE_URL` ke database eksternal (mis. [Turso](https://turso.tech)) karena SQLite lokal tidak persistent di environment serverless
+- **Platform serverless** (Vercel, dll) — perlu ganti `NUXT_DATABASE_URL` ke database eksternal (mis. [Turso](https://turso.tech)) karena SQLite lokal tidak persistent di environment serverless
