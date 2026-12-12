@@ -1,0 +1,27 @@
+[Unit]
+Description=Personal Money Tracker
+After=network.target
+
+[Service]
+Type=simple
+User=moneytracker
+Group=moneytracker
+WorkingDirectory=/opt/money-tracker/current
+EnvironmentFile=/etc/money-tracker.env
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=256
+ExecStart=/usr/local/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/money-tracker
+
+[Install]
+WantedBy=multi-user.target
