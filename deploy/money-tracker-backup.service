@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup database Personal Money Tracker
+
+[Service]
+Type=oneshot
+User=moneytracker
+Group=moneytracker
+ExecStart=/opt/money-tracker/backup.sh daily
