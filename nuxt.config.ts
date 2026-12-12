@@ -13,9 +13,11 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()]
   },
 
+  // Nilai rahasia sengaja kosong: diisi saat runtime lewat env NUXT_AUTH_PASSWORD,
+  // NUXT_SESSION_PASSWORD, dan NUXT_DATABASE_URL, supaya tidak ikut terbakar ke hasil build.
   runtimeConfig: {
-    authPassword: process.env.AUTH_PASSWORD || 'changeme',
-    sessionPassword: process.env.SESSION_PASSWORD || 'change-this-session-secret-to-something-long-32chars',
-    databaseUrl: process.env.DATABASE_URL || 'file:./data/db.sqlite'
+    authPassword: '',
+    sessionPassword: '',
+    databaseUrl: 'file:./data/db.sqlite'
   }
 })

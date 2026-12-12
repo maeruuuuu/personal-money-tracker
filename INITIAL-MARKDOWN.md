@@ -20,7 +20,7 @@ Aplikasi money tracker berbasis web untuk **single user**, dengan desain **neubr
 | Styling | Tailwind CSS v4 | Custom design token neubrutalism via `@theme` dan `@utility` (bukan `@layer components`, karena Tailwind v4 tidak izinkan `@apply` ke class biasa — harus didefinisikan sebagai `@utility` supaya bisa di-`@apply`) |
 | State management | Pinia | Store per domain: `wallets`, `categories`, `transactions`, `transfers` |
 | Validasi | Zod | Validasi body di semua API route |
-| Auth | Session cookie (h3 `useSession`) | Single password di `.env` (`AUTH_PASSWORD`), tanpa sistem register. Session di-encrypt pakai `SESSION_PASSWORD` (min 32 karakter) |
+| Auth | Session cookie (h3 `useSession`) | Single password di `.env` (`NUXT_AUTH_PASSWORD`), tanpa sistem register. Session di-encrypt pakai `NUXT_SESSION_PASSWORD` (min 32 karakter) |
 | Chart | Chart.js (`vue-chartjs`) | Dipakai di halaman Laporan (doughnut chart pengeluaran per kategori) |
 | Package manager | pnpm | — |
 | Testing | Vitest | Unit test untuk kalkulasi saldo (`tests/balance.test.ts`) |
@@ -84,8 +84,8 @@ Transfer **tidak** mempengaruhi `totalBalance` di level agregat karena setiap tr
 - Halaman ini masih fetch semua transaksi (`fetch()`, bukan `fetchPage()`) karena butuh grouping per kategori & bulan — belum di-agregasi di server (potensi improvement kalau data sudah besar)
 
 ### Auth
-- Single password di `.env` (`AUTH_PASSWORD`)
-- Session cookie ter-enkripsi (`SESSION_PASSWORD`), via `server/utils/auth.ts` + `server/middleware/auth.ts` (proteksi semua `/api/*` kecuali `/api/auth/login` & `/api/auth/me`)
+- Single password di `.env` (`NUXT_AUTH_PASSWORD`)
+- Session cookie ter-enkripsi (`NUXT_SESSION_PASSWORD`), via `server/utils/auth.ts` + `server/middleware/auth.ts` (proteksi semua `/api/*` kecuali `/api/auth/login` & `/api/auth/me`)
 - Client-side guard: `app/middleware/auth.global.ts` redirect ke `/login` kalau belum login
 
 ## 5. Desain Neubrutalism (`app/assets/css/main.css`)
@@ -111,9 +111,9 @@ Pola konsisten di semua store (`app/stores/*.ts`):
 
 | Variable | Keterangan |
 |---|---|
-| `AUTH_PASSWORD` | Password login (dev default: `changeme`, **wajib diganti** untuk production) |
-| `SESSION_PASSWORD` | Secret enkripsi session, min 32 karakter |
-| `DATABASE_URL` | `file:./data/db.sqlite` untuk lokal, bisa diarahkan ke Turso/libSQL remote untuk deploy serverless |
+| `NUXT_AUTH_PASSWORD` | Password login (wajib diisi, aplikasi menolak start kalau kosong) |
+| `NUXT_SESSION_PASSWORD` | Secret enkripsi session, min 32 karakter |
+| `NUXT_DATABASE_URL` | `file:./data/db.sqlite` untuk lokal, bisa diarahkan ke Turso/libSQL remote untuk deploy serverless |
 
 ## 8. Script
 

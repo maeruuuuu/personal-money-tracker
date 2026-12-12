@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { getAuthSession } from '../../utils/auth'
+import {
+  assertNotRateLimited,
+  clearFailedAttempts,
+  getAuthSession,
+  getClientKey,
+  passwordMatches,
+  recordFailedAttempt
+} from '../../utils/auth'
 
 const bodySchema = z.object({
   password: z.string().min(1)
@@ -8,10 +15,16 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.parse)
   const config = useRuntimeConfig()
+  const clientKey = getClientKey(event)
 
-  if (body.password !== config.authPassword) {
+  assertNotRateLimited(clientKey)
+
+  if (!passwordMatches(body.password, config.authPassword)) {
+    recordFailedAttempt(clientKey)
     throw createError({ statusCode: 401, statusMessage: 'Password salah' })
   }
+
+  clearFailedAttempts(clientKey)
 
   const session = await getAuthSession(event)
   await session.update({ loggedIn: true })
