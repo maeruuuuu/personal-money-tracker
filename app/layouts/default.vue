@@ -7,7 +7,8 @@ const navItems = [
   { to: '/categories', label: 'Kategori' },
   { to: '/transactions', label: 'Transaksi' },
   { to: '/report', label: 'Laporan' },
-  { to: '/idol', label: 'Idol' }
+  { to: '/idol', label: 'Idol' },
+  { to: '/theater', label: '🎭 Theater' }
 ]
 
 async function logout() {

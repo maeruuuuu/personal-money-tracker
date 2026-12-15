@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidSeat, normalizeSeat } from '../../shared/utils/seats'
 
 export const transactionBodySchema = z
   .object({
@@ -43,3 +44,21 @@ export const idolExpenseBodySchema = z
   .refine((data) => (data.paymentMethod === 'wallet') === (data.walletId != null), {
     message: 'Wallet wajib diisi untuk metode wallet, dan tidak boleh diisi untuk metode point'
   })
+
+export const setlistBodySchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  status: z.enum(['active', 'inactive']).default('active')
+})
+
+export const setlistPatchSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  status: z.enum(['active', 'inactive']).optional()
+})
+
+export const theaterVisitBodySchema = z.object({
+  setlistId: z.number().int(),
+  date: z.string().min(1),
+  seatNumber: z.string().transform(normalizeSeat).refine(isValidSeat, 'Kursi tidak ada di denah theater')
+})
+
+export const theaterVisitPatchSchema = theaterVisitBodySchema.partial()

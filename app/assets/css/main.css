@@ -13,6 +13,15 @@
   --color-brutal-green: #6bcf7f;
   --color-brutal-red: #ff5c5c;
   --color-brutal-purple: #b592ff;
+
+  --color-theater-bg: #0f0e15;
+  --color-theater-surface: #18161f;
+  --color-theater-line: #2b2836;
+  --color-theater-line-strong: #3d3950;
+  --color-theater-text: #ececf2;
+  --color-theater-muted: #9b98aa;
+  --color-theater-accent: #b79cf5;
+  --color-theater-highlight: #f4d35e;
 }
 
 @utility brutal-border {
