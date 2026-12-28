@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TheaterVisit } from '~/stores/theater'
 import { formatSeat } from '~~/shared/utils/seats'
+import { showTypeLabel } from '~~/shared/utils/shows'
 
 definePageMeta({ layout: 'theater' })
 
@@ -8,7 +9,7 @@ const theaterStore = useTheaterStore()
 
 const PAGE_SIZE = 20
 
-await Promise.all([theaterStore.fetchSetlists(), theaterStore.fetchPage(1, PAGE_SIZE)])
+await Promise.all([theaterStore.fetchSetlists(), theaterStore.fetchTeams(), theaterStore.fetchPage(1, PAGE_SIZE)])
 
 const showModal = ref(false)
 const editingVisit = ref<TheaterVisit | null>(null)
@@ -62,12 +63,22 @@ function goToPage(page: number) {
 
 <template>
   <div class="mx-auto max-w-2xl space-y-6">
-    <div class="flex items-end justify-between">
+    <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <p class="text-xs uppercase tracking-[0.25em] text-theater-muted">Riwayat</p>
         <h1 class="mt-1 text-2xl font-semibold">{{ theaterStore.pageTotal }} kali nonton</h1>
       </div>
-      <TheaterButton :disabled="!theaterStore.activeSetlists.length" @click="openCreate">+ Catat nonton</TheaterButton>
+      <div class="flex items-center gap-2">
+        <NuxtLink
+          to="/theater/visits/bulk"
+          class="whitespace-nowrap rounded-md border border-theater-line-strong px-3 py-1.5 text-sm font-medium text-theater-text transition-colors hover:bg-theater-line"
+        >
+          Input banyak
+        </NuxtLink>
+        <TheaterButton class="whitespace-nowrap" :disabled="!theaterStore.activeSetlists.length" @click="openCreate">
+          + Catat nonton
+        </TheaterButton>
+      </div>
     </div>
 
     <p v-if="!theaterStore.setlists.length" class="text-sm text-theater-muted">
@@ -90,14 +101,36 @@ function goToPage(page: number) {
           </div>
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm">{{ v.setlistName }}</p>
-            <p class="mt-0.5 text-xs capitalize text-theater-muted">{{ weekdayFormat.format(asDate(v.date)) }}</p>
+            <!-- Label di baris kedua supaya nama setlist tidak terpotong di HP -->
+            <p class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-theater-muted">
+              <span
+                v-if="v.setlistKind === 'event'"
+                class="rounded-full border border-theater-accent/50 px-2 py-px text-[10px] font-medium text-theater-accent"
+              >
+                Event
+              </span>
+              <span
+                v-if="v.showType !== 'regular'"
+                class="rounded-full bg-theater-highlight/15 px-2 py-px text-[10px] font-medium text-theater-highlight"
+              >
+                {{ showTypeLabel(v.showType) }}
+              </span>
+              <span class="whitespace-nowrap">
+                <span class="capitalize">{{ weekdayFormat.format(asDate(v.date)) }}</span>
+                <template v-if="v.showTime"> · {{ v.showTime }}</template>
+              </span>
+              <span v-if="v.teamName" class="truncate">· {{ v.teamName }}</span>
+            </p>
           </div>
-          <span class="rounded-md bg-theater-accent/15 px-2 py-0.5 font-mono text-sm font-semibold text-theater-accent">
-            {{ formatSeat(v.seatNumber) }}
-          </span>
-          <div class="flex shrink-0 gap-3 text-xs text-theater-muted">
-            <button class="hover:text-theater-text" @click="openEdit(v)">Edit</button>
-            <button class="hover:text-red-400" @click="remove(v.id)">Hapus</button>
+          <!-- HP: tombol di bawah chip kursi supaya nama setlist tidak terpotong -->
+          <div class="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+            <span class="rounded-md bg-theater-accent/15 px-2 py-0.5 font-mono text-sm font-semibold text-theater-accent">
+              {{ formatSeat(v.seatNumber) }}
+            </span>
+            <div class="flex gap-3 text-[11px] text-theater-muted sm:text-xs">
+              <button class="hover:text-theater-text" @click="openEdit(v)">Edit</button>
+              <button class="hover:text-red-400" @click="remove(v.id)">Hapus</button>
+            </div>
           </div>
         </li>
       </ul>

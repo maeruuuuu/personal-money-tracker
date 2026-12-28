@@ -71,3 +71,31 @@ export function formatSeat(seat: string) {
   const parsed = parseSeat(seat)
   return parsed ? `${parsed.row}-${parsed.number}` : seat
 }
+
+export const BLOCK_NAMES = ['Kiri', 'Tengah kiri', 'Tengah kanan', 'Kanan'] as const
+
+// Zona jarak dari panggung
+export const SEAT_ZONES = [
+  { name: 'Depan', rows: ['A', 'B', 'C'] },
+  { name: 'Tengah', rows: ['D', 'E', 'F', 'G'] },
+  { name: 'Belakang', rows: ['H', 'I', 'J'] }
+] as const
+
+// Indeks blok (0-3) tempat sebuah kursi berada
+export function seatBlock(row: SeatRow, number: number) {
+  let last = 0
+  const counts = SEAT_LAYOUT[row]
+  for (let block = 0; block < counts.length; block++) {
+    last += counts[block]
+    if (number <= last) return block
+  }
+  return counts.length - 1
+}
+
+export function seatZone(row: SeatRow) {
+  return SEAT_ZONES.findIndex((z) => (z.rows as readonly string[]).includes(row))
+}
+
+export function allSeatCodes() {
+  return SEAT_ROWS.flatMap((row) => Array.from({ length: seatsInRow(row) }, (_, i) => `${row}${i + 1}`))
+}

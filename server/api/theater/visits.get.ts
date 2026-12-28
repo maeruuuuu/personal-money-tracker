@@ -1,6 +1,7 @@
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, sql } from 'drizzle-orm'
 import { useDb } from '../../db/client'
-import { setlists, theaterVisits } from '../../db/schema'
+import { theaterVisits } from '../../db/schema'
+import { theaterVisitsQuery } from '../../utils/theater'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -10,18 +11,8 @@ export default defineEventHandler(async (event) => {
   const pageSize = Math.max(1, Math.min(100, Number(query.pageSize) || 20))
 
   const [items, [{ count }]] = await Promise.all([
-    db
-      .select({
-        id: theaterVisits.id,
-        setlistId: theaterVisits.setlistId,
-        setlistName: setlists.name,
-        date: theaterVisits.date,
-        seatNumber: theaterVisits.seatNumber,
-        createdAt: theaterVisits.createdAt
-      })
-      .from(theaterVisits)
-      .innerJoin(setlists, eq(theaterVisits.setlistId, setlists.id))
-      .orderBy(desc(theaterVisits.date), desc(theaterVisits.id))
+    theaterVisitsQuery()
+      .orderBy(desc(theaterVisits.date), desc(theaterVisits.showTime), desc(theaterVisits.id))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.select({ count: sql<number>`count(*)` }).from(theaterVisits)

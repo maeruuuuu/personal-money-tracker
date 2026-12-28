@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SetlistKind } from '~/stores/theater'
 import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js'
 import { Bar } from 'vue-chartjs'
 import { TOTAL_SEATS, formatSeat } from '~~/shared/utils/seats'
@@ -19,9 +20,24 @@ function yearParam() {
   return selectedYear.value === ALL_YEARS ? null : Number(selectedYear.value)
 }
 
-await Promise.all([theaterStore.fetchSetlists(), theaterStore.fetchDashboard(yearParam())])
+const selectedKind = ref<SetlistKind | null>(null)
 
-watch(selectedYear, () => theaterStore.fetchDashboard(yearParam()))
+await Promise.all([
+  theaterStore.fetchSetlists(),
+  theaterStore.fetchTeams(),
+  theaterStore.fetchDashboard(yearParam(), selectedKind.value)
+])
+
+watch([selectedYear, selectedKind], () => theaterStore.fetchDashboard(yearParam(), selectedKind.value))
+
+const kindFilters = computed(() => {
+  const counts = theaterStore.dashboard?.kindCounts ?? { theater: 0, event: 0 }
+  return [
+    { value: null, label: 'Semua', count: counts.theater + counts.event },
+    { value: 'theater' as const, label: 'Theater show', count: counts.theater },
+    { value: 'event' as const, label: 'Event', count: counts.event }
+  ]
+})
 
 const dashboard = computed(() => theaterStore.dashboard)
 
@@ -123,6 +139,20 @@ const showVisitModal = ref(false)
       </div>
     </div>
 
+    <div class="inline-flex rounded-lg border border-theater-line p-0.5 text-sm" role="group" aria-label="Filter tipe show">
+      <button
+        v-for="f in kindFilters"
+        :key="f.label"
+        type="button"
+        class="rounded-md px-3 py-1 transition"
+        :class="selectedKind === f.value ? 'bg-theater-line-strong text-theater-text' : 'text-theater-muted hover:text-theater-text'"
+        :aria-pressed="selectedKind === f.value"
+        @click="selectedKind = f.value"
+      >
+        {{ f.label }} <span class="tabular-nums text-theater-muted">{{ f.count }}</span>
+      </button>
+    </div>
+
     <div
       v-if="!theaterStore.setlists.length"
       class="rounded-xl border border-dashed border-theater-line-strong p-6 text-center"
@@ -140,7 +170,11 @@ const showVisitModal = ref(false)
         <div class="col-span-2 bg-theater-surface p-5 sm:col-span-1">
           <p class="text-xs text-theater-muted">Total nonton</p>
           <p class="mt-1 text-4xl font-semibold tabular-nums text-theater-highlight">{{ dashboard.total }}</p>
-          <p class="mt-1 text-xs text-theater-muted">{{ periodLabel }}</p>
+          <p class="mt-1 text-xs text-theater-muted">
+            {{ periodLabel }} ·
+            <template v-if="!dashboard.kind">{{ dashboard.kindCounts.theater }} theater, {{ dashboard.kindCounts.event }} event</template>
+            <template v-else>{{ dashboard.kind === 'event' ? 'event' : 'theater show' }} saja</template>
+          </p>
         </div>
         <div class="bg-theater-surface p-5">
           <p class="text-xs text-theater-muted">Setlist berbeda</p>
@@ -182,7 +216,12 @@ const showVisitModal = ref(false)
         </div>
 
         <div class="space-y-8">
-          <TheaterSeatHeatmap :counts="dashboard.seatCounts" :favorite="favoriteSeat" />
+          <TheaterSeatHeatmap
+            :counts="dashboard.seatCounts"
+            :favorite="favoriteSeat"
+            :seen="dashboard.seenSeats"
+            seen-label="sepanjang waktu"
+          />
 
           <div class="grid gap-6 border-t border-theater-line pt-6 sm:grid-cols-2">
             <div>

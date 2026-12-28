@@ -1,0 +1,1 @@
+ALTER TABLE `setlists` ADD `kind` text DEFAULT 'theater' NOT NULL;

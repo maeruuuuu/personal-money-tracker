@@ -9,13 +9,25 @@ import {
   listYears,
   rankSeats,
   weekdayIndex,
+  buildRecap,
+  longestGap,
+  longestMonthStreak,
+  milestoneNumbers,
   type TheaterVisitRow
 } from '../server/utils/theater'
-import { formatSeat, parseSeat, rowBlocks, seatsInRow, seatLevel, SEAT_LEVELS, SEAT_ROWS, TOTAL_SEATS } from '../shared/utils/seats'
-import { setlistBodySchema, theaterVisitBodySchema, theaterVisitPatchSchema } from '../server/utils/schemas'
+import { formatSeat, parseSeat, rowBlocks, seatBlock, seatZone, allSeatCodes, seatsInRow, seatLevel, SEAT_LEVELS, SEAT_ROWS, TOTAL_SEATS } from '../shared/utils/seats'
+import { isPossibleDuplicate } from '../shared/utils/shows'
+import { teamBodySchema, setlistBodySchema, theaterVisitBodySchema, theaterVisitPatchSchema } from '../server/utils/schemas'
 
-function visit(id: number, setlistId: number, setlistName: string, date: string, seatNumber = 'A1'): TheaterVisitRow {
-  return { id, setlistId, setlistName, date, seatNumber }
+function visit(
+  id: number,
+  setlistId: number,
+  setlistName: string,
+  date: string,
+  seatNumber = 'A1',
+  extra: Partial<TheaterVisitRow> = {}
+): TheaterVisitRow {
+  return { id, setlistId, setlistName, setlistKind: 'theater', date, seatNumber, teamId: null, teamName: null, showType: 'regular', showTime: null, ...extra }
 }
 
 // Urutan sama seperti hasil query: tanggal terbaru dulu
@@ -129,12 +141,30 @@ describe('input schemas', () => {
     expect(() => theaterVisitBodySchema.parse({ date: '2026-03-10', seatNumber: 'A1' })).toThrow()
   })
 
-  it('allows partial updates for a visit', () => {
-    expect(theaterVisitPatchSchema.parse({ seatNumber: 'B2' })).toEqual({ seatNumber: 'B2' })
+  it('allows partial updates without filling in defaults for missing fields', () => {
+    expect(theaterVisitPatchSchema.parse({ seatNumber: 'B2' })).toEqual({ seatNumber: 'B2', confirmDuplicate: false })
+  })
+
+  it('defaults a new visit to a regular show without time or team', () => {
+    const parsed = theaterVisitBodySchema.parse({ setlistId: 1, date: '2026-03-10', seatNumber: 'A1' })
+    expect(parsed).toMatchObject({ showType: 'regular', showTime: null, teamId: null, confirmDuplicate: false })
+  })
+
+  it('validates show time and type', () => {
+    const base = { setlistId: 1, date: '2026-03-10', seatNumber: 'A1' }
+    expect(theaterVisitBodySchema.parse({ ...base, showTime: '19:00' }).showTime).toBe('19:00')
+    expect(theaterVisitBodySchema.parse({ ...base, showTime: '' }).showTime).toBeNull()
+    for (const bad of ['7pm', '24:00', '19:60', '9:00']) {
+      expect(() => theaterVisitBodySchema.parse({ ...base, showTime: bad })).toThrow()
+    }
+    expect(theaterVisitBodySchema.parse({ ...base, showType: 'birthday' }).showType).toBe('birthday')
+    expect(() => theaterVisitBodySchema.parse({ ...base, showType: 'konser' })).toThrow()
   })
 
   it('defaults a new setlist to active and rejects blank names', () => {
-    expect(setlistBodySchema.parse({ name: ' Pajama Drive ' })).toEqual({ name: 'Pajama Drive', status: 'active' })
+    expect(setlistBodySchema.parse({ name: ' Pajama Drive ' })).toEqual({ name: 'Pajama Drive', kind: 'theater', status: 'active' })
+    expect(setlistBodySchema.parse({ name: 'Request Hour', kind: 'event' }).kind).toBe('event')
+    expect(() => setlistBodySchema.parse({ name: 'X', kind: 'konser' })).toThrow()
     expect(() => setlistBodySchema.parse({ name: '   ' })).toThrow()
   })
 })
@@ -234,5 +264,169 @@ describe('formatSeat', () => {
     expect(formatSeat('D11')).toBe('D-11')
     expect(formatSeat('f28')).toBe('F-28')
     expect(formatSeat('Z99')).toBe('Z99')
+  })
+})
+
+describe('seat blocks and zones', () => {
+  it('finds the block of a seat, following each row layout', () => {
+    expect(seatBlock('A', 4)).toBe(0)
+    expect(seatBlock('A', 5)).toBe(1)
+    expect(seatBlock('A', 17)).toBe(3)
+    expect(seatBlock('F', 8)).toBe(0)
+    expect(seatBlock('F', 9)).toBe(1)
+    expect(seatBlock('F', 28)).toBe(3)
+  })
+
+  it('groups rows into front, middle and back', () => {
+    expect(['A', 'C', 'D', 'G', 'H', 'J'].map((r) => seatZone(r as 'A'))).toEqual([0, 0, 1, 1, 2, 2])
+  })
+
+  it('lists every seat on the map exactly once', () => {
+    const codes = allSeatCodes()
+    expect(codes).toHaveLength(257)
+    expect(new Set(codes).size).toBe(257)
+    expect(codes).toContain('F28')
+    expect(codes).not.toContain('A23')
+  })
+})
+
+describe('duplicate detection', () => {
+  it('flags the same date when times match or one of them is missing', () => {
+    expect(isPossibleDuplicate({ date: '2026-12-13', showTime: '19:00' }, { date: '2026-12-13', showTime: '19:00' })).toBe(true)
+    expect(isPossibleDuplicate({ date: '2026-12-13', showTime: null }, { date: '2026-12-13', showTime: '14:00' })).toBe(true)
+    expect(isPossibleDuplicate({ date: '2026-12-13', showTime: '14:00' }, { date: '2026-12-13', showTime: '19:00' })).toBe(false)
+    expect(isPossibleDuplicate({ date: '2026-12-13', showTime: '19:00' }, { date: '2026-12-14', showTime: '19:00' })).toBe(false)
+  })
+})
+
+describe('recap helpers', () => {
+  it('finds the longest run of consecutive months with a show', () => {
+    expect(longestMonthStreak([1, 1, 0, 2, 3, 1, 0, 0, 0, 0, 0, 1])).toBe(3)
+    expect(longestMonthStreak(Array(12).fill(0))).toBe(0)
+  })
+
+  it('finds the longest gap between show days', () => {
+    expect(longestGap([{ date: '2026-01-01' }, { date: '2026-01-05' }, { date: '2026-03-01' }, { date: '2026-03-01' }])).toEqual({
+      days: 55,
+      from: '2026-01-05',
+      to: '2026-03-01'
+    })
+    expect(longestGap([{ date: '2026-01-01' }])).toBeNull()
+  })
+
+  it('lists milestone show numbers', () => {
+    expect(milestoneNumbers(9)).toEqual([1])
+    expect(milestoneNumbers(120)).toEqual([1, 10, 25, 50, 100])
+    expect(milestoneNumbers(260)).toEqual([1, 10, 25, 50, 100, 150, 200, 250])
+  })
+})
+
+describe('buildRecap', () => {
+  const history: TheaterVisitRow[] = [
+    visit(1, 1, 'Pajama Drive', '2025-11-01', 'J1'),
+    visit(2, 2, 'Aitakatta', '2026-01-10', 'D13', { teamName: 'Team Love', showTime: '19:00' }),
+    visit(3, 1, 'Pajama Drive', '2026-01-24', 'D13', { teamName: 'Team Love', showType: 'birthday', showTime: '14:00' }),
+    visit(4, 3, 'Ingin Bertemu', '2026-02-07', 'A1', { teamName: 'Team Dream', showTime: '19:00' }),
+    visit(5, 1, 'Pajama Drive', '2026-05-02', 'J1', { showTime: '19:00' })
+  ].reverse() // urutan dari query: terbaru dulu
+
+  const recap = buildRecap(history, 2026, 2026)
+
+  it('summarizes the chosen year and compares with the previous one', () => {
+    expect(recap.total).toBe(4)
+    expect(recap.previousTotal).toBe(1)
+    expect(recap.firstShow?.date).toBe('2026-01-10')
+    expect(recap.lastShow?.date).toBe('2026-05-02')
+  })
+
+  it('only counts setlists and seats as new when first seen this year', () => {
+    expect(recap.newSetlists.map((s) => s.name)).toEqual(['Aitakatta', 'Ingin Bertemu'])
+    expect(recap.newSeats).toBe(2) // D13 dan A1; J1 sudah pernah di 2025
+    expect(recap.uniqueSeats).toBe(3)
+    expect(recap.unseenSeats).toBe(257 - 3)
+  })
+
+  it('counts teams, show types, times and seat zones', () => {
+    expect(recap.teams).toEqual([
+      { name: 'Team Love', count: 2 },
+      { name: 'Team Dream', count: 1 }
+    ])
+    expect(recap.unknownTeamCount).toBe(1)
+    expect(recap.showTypes.map((t) => [t.value, t.count])).toEqual([
+      ['regular', 3],
+      ['birthday', 1]
+    ])
+    expect(recap.specialShows.map((v) => v.id)).toEqual([3])
+    expect(recap.times[0]).toEqual({ name: '19:00', count: 3 })
+    expect(recap.zoneCounts).toEqual([1, 2, 1])
+    expect(recap.busiestMonth).toBe(0)
+    expect(recap.longestMonthStreak).toBe(2)
+  })
+
+  it('marks milestones reached during the year', () => {
+    expect(recap.milestones).toEqual([])
+    const tenth = Array.from({ length: 10 }, (_, i) => visit(i + 1, 1, 'Pajama Drive', `2026-03-${String(i + 1).padStart(2, '0')}`))
+    expect(buildRecap(tenth, 2026, 2026).milestones.map((m) => [m.number, m.date])).toEqual([
+      [1, '2026-03-01'],
+      [10, '2026-03-10']
+    ])
+  })
+
+  it('handles a year without shows', () => {
+    const empty = buildRecap(history, 2026, 2024)
+    expect(empty.total).toBe(0)
+    expect(empty.firstShow).toBeNull()
+    expect(empty.longestGap).toBeNull()
+    expect(empty.busiestMonth).toBeNull()
+    expect(empty.averageRow).toBeNull()
+  })
+})
+
+describe('seen seats for the "never sat" view', () => {
+  const history: TheaterVisitRow[] = [
+    visit(3, 1, 'Pajama Drive', '2027-02-01', 'B2'),
+    visit(2, 1, 'Pajama Drive', '2026-05-01', 'D13'),
+    visit(1, 1, 'Pajama Drive', '2025-01-01', 'J1')
+  ]
+
+  it('ignores the year filter on the dashboard', () => {
+    expect(buildDashboard(history, 2027, 2026).seenSeats.sort()).toEqual(['B2', 'D13', 'J1'])
+  })
+
+  it('counts up to the end of the recap year in the recap', () => {
+    const recap = buildRecap(history, 2027, 2026)
+    expect(recap.seenSeats.sort()).toEqual(['D13', 'J1'])
+    expect(recap.unseenSeats).toBe(257 - 2)
+  })
+})
+
+describe('setlist kinds', () => {
+  const history: TheaterVisitRow[] = [
+    visit(4, 3, 'Request Hour', '2026-06-01', 'B2', { setlistKind: 'event' }),
+    visit(3, 1, 'Pajama Drive', '2026-05-01', 'D13'),
+    visit(2, 1, 'Pajama Drive', '2026-02-01', 'D13'),
+    visit(1, 3, 'Request Hour', '2025-06-01', 'J1', { setlistKind: 'event' })
+  ]
+
+  it('breaks the total down into theater shows and events', () => {
+    const d = buildDashboard(history, 2026, 2026)
+    expect(d.total).toBe(3)
+    expect(d.kindCounts).toEqual({ theater: 2, event: 1 })
+    expect(buildRecap(history, 2026, 2026).kindCounts).toEqual({ theater: 2, event: 1 })
+  })
+
+  it('filters every dashboard number by kind but keeps the breakdown and year list', () => {
+    const events = buildDashboard(history, 2026, undefined, 'event')
+    expect(events.kind).toBe('event')
+    expect(events.total).toBe(2)
+    expect(events.perSetlist.map((s) => s.name)).toEqual(['Request Hour'])
+    expect(events.seatCounts).toEqual({ B2: 1, J1: 1 })
+    expect(events.kindCounts).toEqual({ theater: 2, event: 2 })
+    expect(events.recent.every((v) => v.setlistKind === 'event')).toBe(true)
+    expect(buildDashboard(history, 2026, 2026, 'theater').years).toEqual([2026, 2025])
+  })
+
+  it('does not accept a kind for teams', () => {
+    expect(teamBodySchema.parse({ name: 'Team Love', kind: 'event' })).toEqual({ name: 'Team Love', status: 'active' })
   })
 })

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { BLOCK_WIDTHS, SEAT_ROWS, type SeatRow, formatSeat, parseSeat, rowBlocks, seatsInRow } from '~~/shared/utils/seats'
+import { BLOCK_NAMES, BLOCK_WIDTHS, SEAT_ROWS, type SeatRow, formatSeat, parseSeat, rowBlocks, seatsInRow } from '~~/shared/utils/seats'
 
 const model = defineModel<string>({ default: '' })
-
-const BLOCK_NAMES = ['Kiri', 'Tengah kiri', 'Tengah kanan', 'Kanan']
 
 const initial = parseSeat(model.value)
 const row = ref<SeatRow | ''>(initial?.row ?? '')

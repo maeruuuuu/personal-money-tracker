@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>()
       @click.self="emit('close')"
     >
       <div
-        class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-theater-line bg-theater-surface p-5 text-theater-text shadow-2xl"
+        class="max-h-[90vh] w-full min-w-0 max-w-md overflow-y-auto rounded-lg border border-theater-line bg-theater-surface p-5 text-theater-text shadow-2xl"
       >
         <div class="mb-4 flex items-center justify-between">
           <h2 class="text-base font-semibold">{{ title }}</h2>
