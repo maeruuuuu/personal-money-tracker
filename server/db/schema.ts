@@ -59,3 +59,33 @@ export const idolTopups = sqliteTable('idol_topups', {
   date: text('date').notNull(),
   createdAt: text('created_at').notNull().default(sql`(current_timestamp)`)
 })
+
+export const SETLIST_KIND_VALUES = ['theater', 'event'] as const
+
+export const setlists = sqliteTable('setlists', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: SETLIST_KIND_VALUES }).notNull().default('theater'),
+  status: text('status', { enum: ['active', 'inactive'] }).notNull().default('active'),
+  createdAt: text('created_at').notNull().default(sql`(current_timestamp)`)
+})
+
+export const teams = sqliteTable('teams', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  status: text('status', { enum: ['active', 'inactive'] }).notNull().default('active'),
+  createdAt: text('created_at').notNull().default(sql`(current_timestamp)`)
+})
+
+export const SHOW_TYPE_VALUES = ['regular', 'birthday', 'premiere', 'final', 'graduation', 'special'] as const
+
+export const theaterVisits = sqliteTable('theater_visits', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  setlistId: integer('setlist_id').notNull().references(() => setlists.id, { onDelete: 'restrict' }),
+  teamId: integer('team_id').references(() => teams.id, { onDelete: 'restrict' }),
+  showType: text('show_type', { enum: SHOW_TYPE_VALUES }).notNull().default('regular'),
+  showTime: text('show_time'),
+  date: text('date').notNull(),
+  seatNumber: text('seat_number').notNull(),
+  createdAt: text('created_at').notNull().default(sql`(current_timestamp)`)
+})

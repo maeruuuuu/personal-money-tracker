@@ -3,6 +3,9 @@
 # Usage: backup.sh [label]   label default: daily
 set -euo pipefail
 
+# Jalankan dari / supaya find tidak gagal kalau dipanggil dari folder yang tidak bisa dibaca user ini
+cd /
+
 DB_PATH="${DB_PATH:-/var/lib/money-tracker/db.sqlite}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/money-tracker}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
